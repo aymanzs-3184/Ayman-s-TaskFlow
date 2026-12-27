@@ -1,0 +1,74 @@
+# PRODUCTION stack for a single EC2 server behind an AWS Application Load Balancer.
+#
+#   ALB (HTTPS 443) ──/api/*──▶ host port 8080 ─▶ api container
+#                   └──/*────▶ host port 80   ─▶ frontend container
+#   api ─▶ postgres (private Docker network only, never published on the host)
+#
+# Start:  docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# The EC2 security group must allow ports 80 and 8080 ONLY from the load balancer's security group.
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      # Database files live in a Docker volume on the server's encrypted EBS disk.
+      # They survive container restarts, rebuilds and server reboots.
+      - pgdata:/var/lib/postgresql/data
+    # No "ports:" on purpose: only the api container can reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"   # stop logs from filling the disk
+        max-file: "5"
+
+  api:
+    build: "./psr stack backend/api"
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION}
+      ALLOWED_ORIGIN_VERCEL: https://${APP_DOMAIN}
+      # Leave room for Postgres and nginx on a 2 GB server
+      JAVA_TOOL_OPTIONS: -Xmx512m -XX:+ExitOnOutOfMemoryError
+    ports:
+      - "8080:8080"   # reachable only from the load balancer (security group)
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health/liveness || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    logging: *logging
+
+  frontend:
+    build:
+      context: "./psr stack frontend/tutorial-task-manager"
+      args:
+        VITE_API_URL: ""   # empty = call /api on the same domain (the load balancer routes it)
+    restart: unless-stopped
+    ports:
+      - "80:8080"     # reachable only from the load balancer (security group)
+    depends_on:
+      - api
+    logging: *logging
+
+volumes:
+  pgdata:

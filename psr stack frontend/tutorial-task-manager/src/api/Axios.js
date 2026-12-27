@@ -2,7 +2,9 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080',
+  // '??' (not '||') so an empty VITE_API_URL means "same origin": the browser
+  // calls /api/... on whatever domain served the page (the ALB routes it).
+  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8080',
   headers: {
     'Content-Type': 'application/json',
   },

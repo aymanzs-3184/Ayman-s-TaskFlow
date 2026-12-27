@@ -26,7 +26,7 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final UserRepository userRepository;
 
-    @Value("${ALLOWED_ORIGIN_VERCEL}")
+    @Value("${ALLOWED_ORIGIN_VERCEL:http://localhost:5173}")
     private String vercelOrigin;
 
     @Bean
@@ -38,6 +38,9 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()  // public
+                        // Load balancer / container health checks. Not routed publicly:
+                        // the ALB only forwards /api/* to this service.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().authenticated())              // everything else needs JWT
                 .addFilterBefore(jwtAuthFilter,
                         UsernamePasswordAuthenticationFilter.class);

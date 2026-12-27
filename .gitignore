@@ -1,5 +1,5 @@
 # ── Backend sensitive config ─────────────────────────
-psr stack backend/api/src/main/resources/application-prod.properties
+# application-prod.properties IS committed: it holds no secrets (they come from AWS Secrets Manager)
 psr stack backend/api/src/main/resources/application-local.properties
 psr stack backend/api/src/main/resources/.env
 
@@ -23,3 +23,14 @@ psr stack frontend/tutorial-task-manager/.env.development
 Thumbs.db
 *.log
 .env
+
+# ── Terraform ────────────────────────────────────────
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Server-only production secrets (EC2 deployment)
+.env.prod
