@@ -1,3 +1,4 @@
+# LOCAL DEVELOPMENT stack. On AWS, Postgres is Amazon RDS (see infra/terraform).
 services:
 
   postgres:
@@ -7,7 +8,8 @@ services:
       POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME}
       POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
     ports:
-      - "5432:5432"
+      # Bound to localhost only, so the database is not reachable from your network
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -36,7 +38,11 @@ services:
       args:
         VITE_API_URL: ${VITE_API_URL}
     ports:
-      - "80:80"
+      # nginx now runs as a non-root user on 8080 inside the container
+      - "80:8080"
+    volumes:
+      # Local-only security headers (allow the API on localhost:8080, no HTTPS)
+      - "./psr stack frontend/tutorial-task-manager/security-headers.local.conf:/etc/nginx/snippets/security-headers.conf:ro"
     depends_on:
       - api
 
