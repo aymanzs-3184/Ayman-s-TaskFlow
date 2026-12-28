@@ -132,7 +132,7 @@ HTTPS only (HTTP redirects with a 301) · TLS 1.2/1.3 · only the load balancer 
 
 ### What would change at scale
 
-With real users I would move the database to **Amazon RDS** first (automatic backups with point-in-time restore, patching, Multi-AZ failover), then run the containers on **ECS Fargate** for rolling, zero-downtime deploys and self-healing tasks. That production-grade design is written up in Terraform in [`infra/terraform`](infra/terraform), with its guide in [`infra/README.md`](infra/README.md).
+With real users I would move the database to **Amazon RDS** first (automatic backups with point-in-time restore, patching, Multi-AZ failover), then run the containers on **ECS Fargate** for rolling, zero-downtime deploys and self-healing tasks. 
 
 The EC2 setup scripts and step-by-step notes are in [`deploy/ec2`](deploy/ec2).
 
